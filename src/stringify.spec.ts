@@ -20,3 +20,39 @@ describe("Stringify & re-parse", () => {
         }
     });
 });
+
+describe("Stringify CSS spec compliance", () => {
+    const escapeCases: [string, string, string][] = [
+        ["a=b", String.raw`a\=b`, "equals sign"],
+        ["a&b", String.raw`a\&b`, "ampersand"],
+        ["a{b}c", String.raw`a\{b\}c`, "braces"],
+        ["a?b", String.raw`a\?b`, "question mark"],
+        ["a@b", String.raw`a\@b`, "at sign"],
+        ["a`b", String.raw`a\`b`, "backtick"],
+    ];
+
+    it.each(escapeCases)("%s → %s (%s)", (name, expected) => {
+        expect(stringify([[{ type: "tag", name }]])).toBe(expected);
+    });
+});
+
+describe("Stringify round-trips special characters in identifiers", () => {
+    const selectors = [
+        String.raw`.x\&y`,
+        String.raw`[data-foo\=bar]`,
+        String.raw`.a\{b\}c`,
+        String.raw`#a\?b`,
+        String.raw`.a\@b`,
+    ];
+    it.each(selectors)("%s", (selector) => {
+        const original = parse(selector);
+        const roundTripped = parse(stringify(original));
+        expect(roundTripped).toStrictEqual(original);
+    });
+
+    it("should not emit raw rule boundaries for escaped braces", () => {
+        expect(stringify(parse(String.raw`.scope\{\} body`))).toBe(
+            String.raw`.scope\{\} body`
+        );
+    });
+});

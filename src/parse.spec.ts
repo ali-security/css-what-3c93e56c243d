@@ -8,6 +8,22 @@ describe("parse own tests", () => {
     }
 });
 
+describe("Parse", () => {
+    it("should not start a name with a brace", () => {
+        expect(() => parse("{x")).toThrow(Error);
+        expect(() => parse(".sandbox }body{background:red}x")).toThrow(
+            "Unmatched selector: }body{background:red}x"
+        );
+    });
+
+    it("should not start a name with an at sign", () => {
+        expect(() => parse("@media")).toThrow(Error);
+        expect(parse(String.raw`\@media`)).toEqual([
+            [{ name: "@media", type: "tag" }],
+        ]);
+    });
+});
+
 describe("Collected selectors", () => {
     test("(qwery, sizzle, nwmatcher)", () => {
         const out = JSON.parse(
