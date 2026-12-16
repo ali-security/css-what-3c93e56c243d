@@ -22,6 +22,30 @@ describe("Parse", () => {
             [{ name: "@media", type: "tag" }],
         ]);
     });
+
+    it("should parse deeply nested pseudo-selectors", () => {
+        const depth = 100000;
+        let [[token]] = parse(`${":is(".repeat(depth)}a${")".repeat(depth)}`);
+        let levels = 0;
+
+        while (token.type === "pseudo" && Array.isArray(token.data)) {
+            [[token]] = token.data;
+            levels++;
+        }
+
+        expect(levels).toBe(depth);
+        expect(token).toStrictEqual({
+            type: "tag",
+            name: "a",
+        });
+    });
+
+    it("should report unclosed deeply nested pseudo-selectors", () => {
+        const selector = `:not(${":has(".repeat(100000)}a`;
+        expect(() => parse(selector)).toThrow(
+            "Missing closing parenthesis in :has ()"
+        );
+    });
 });
 
 describe("Collected selectors", () => {

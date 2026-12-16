@@ -151,6 +151,14 @@ function parseSelector(
     let tokens: Selector[] = [];
     let sawWS = false;
 
+    // Enclosing selectors of the nested pseudos (eg. `:is(…)`) being parsed.
+    const stack: {
+        subselects: Selector[][];
+        tokens: Selector[];
+        name: string;
+        quot: string | null;
+    }[] = [];
+
     function getName(): string {
         const match = selector.match(reName);
 
@@ -272,24 +280,21 @@ function parseSelector(
 
                         selector = selector.substr(quoted ? 2 : 1);
 
-                        data = [];
-                        selector = parseSelector(data, selector, options);
+                        const nested: Selector[][] = [];
+                        tokens.push({ type: "pseudo", name, data: nested });
 
-                        if (quoted) {
-                            if (!selector.startsWith(quot)) {
-                                throw new Error(`Unmatched quotes in :${name}`);
-                            } else {
-                                selector = selector.substr(1);
-                            }
-                        }
-
-                        if (!selector.startsWith(")")) {
-                            throw new Error(
-                                `Missing closing parenthesis in :${name} (${selector})`
-                            );
-                        }
-
-                        selector = selector.substr(1);
+                        // Parse the nested selectors in this loop, instead of recursing.
+                        stack.push({
+                            subselects,
+                            tokens,
+                            name,
+                            quot: quoted ? quot : null,
+                        });
+                        subselects = nested;
+                        tokens = [];
+                        sawWS = false;
+                        stripWhitespace(0);
+                        continue;
                     } else {
                         let pos = 1;
                         let counter = 1;
@@ -344,12 +349,49 @@ function parseSelector(
                     tokens.pop();
                 }
                 addToken(subselects, tokens);
-                return selector;
+
+                if (stack.length === 0) {
+                    return selector;
+                }
+
+                // The nested selectors end here, continue with the outer one.
+                const frame = stack[stack.length - 1];
+                stack.pop();
+
+                if (frame.quot !== null) {
+                    if (!selector.startsWith(frame.quot)) {
+                        throw new Error(`Unmatched quotes in :${frame.name}`);
+                    } else {
+                        selector = selector.substr(1);
+                    }
+                }
+
+                if (!selector.startsWith(")")) {
+                    throw new Error(
+                        `Missing closing parenthesis in :${frame.name} (${selector})`
+                    );
+                }
+
+                selector = selector.substr(1);
+                ({ subselects, tokens } = frame);
+                sawWS = false;
             }
         }
     }
 
     addToken(subselects, tokens);
+
+    if (stack.length > 0) {
+        const frame = stack[stack.length - 1];
+
+        if (frame.quot !== null) {
+            throw new Error(`Unmatched quotes in :${frame.name}`);
+        }
+
+        throw new Error(
+            `Missing closing parenthesis in :${frame.name} (${selector})`
+        );
+    }
 
     return selector;
 }
