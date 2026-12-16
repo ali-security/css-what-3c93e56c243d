@@ -1,5 +1,5 @@
 import { readFileSync } from "fs";
-import { parse, stringify } from ".";
+import { parse, stringify, Selector } from ".";
 import { tests } from "./__fixtures__/tests";
 
 describe("Stringify & re-parse", () => {
@@ -18,6 +18,49 @@ describe("Stringify & re-parse", () => {
         for (const s of Object.keys(out)) {
             expect(parse(s)).toStrictEqual(out[s]);
         }
+    });
+});
+
+describe("Stringify", () => {
+    it("should stringify deeply nested pseudo-selectors", () => {
+        const depth = 100000;
+        let selector: Selector[][] = [[{ type: "tag", name: "a" }]];
+
+        for (let level = 0; level < depth; level++) {
+            selector = [[{ type: "pseudo", name: "is", data: selector }]];
+        }
+
+        expect(stringify(selector)).toBe(
+            `${":is(".repeat(depth)}a${")".repeat(depth)}`
+        );
+    });
+
+    it("should stringify nested pseudo-selectors with multiple groups", () => {
+        const selector: Selector[][] = [
+            [
+                { type: "tag", name: "a" },
+                {
+                    type: "pseudo",
+                    name: "not",
+                    data: [
+                        [{ type: "tag", name: "b" }],
+                        [
+                            { type: "tag", name: "c" },
+                            {
+                                type: "pseudo",
+                                name: "is",
+                                data: [[{ type: "tag", name: "d" }]],
+                            },
+                        ],
+                    ],
+                },
+                { type: "descendant" },
+                { type: "tag", name: "e" },
+            ],
+            [{ type: "tag", name: "f" }],
+        ];
+
+        expect(stringify(selector)).toBe("a:not(b, c:is(d)) e, f");
     });
 });
 
